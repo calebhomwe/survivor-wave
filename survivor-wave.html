@@ -13635,6 +13635,11 @@ function renderHUD(){
 
 
 
+/*U068: one scale for the mission bar — chests pay every MISSION_BAR_MAX points; HUD text, fill and payout loop all read this constant*/
+const MISSION_BAR_MAX=20;
+
+
+
 const MSN_POOL=[
 
 
@@ -13759,7 +13764,7 @@ function missionsReroll(){
 
 
 
-  if(!(missions.set.every(m=>m.done)&&missions.bar<20))return;
+  if(!(missions.set.every(m=>m.done)&&missions.bar<MISSION_BAR_MAX))return;
 
 
 
@@ -13819,11 +13824,11 @@ function missionsProg(id,n){
 
 
 
-  while(missions.bar>=20){
+  while(missions.bar>=MISSION_BAR_MAX){
 
 
 
-    missions.bar-=20;
+    missions.bar-=MISSION_BAR_MAX;
 
 
 
@@ -13966,7 +13971,7 @@ function drawMissionsHUD(){
 
 
 
-  ctx.fillText('\u25C6 '+Math.floor(missions.bar)+'/100',px+pw-8,py+9);
+  ctx.fillText('\u25C6 '+Math.floor(missions.bar)+'/'+MISSION_BAR_MAX+' \u2192 CHEST',px+pw-8,py+9);/*U068: chest pays at MISSION_BAR_MAX, so the HUD counts to it*/
 
 
 
@@ -13982,7 +13987,10 @@ function drawMissionsHUD(){
 
 
 
-  ctx.fillStyle='#93c5fd';ctx.fillRect(bx,py+15,bw*Math.min(1,missions.bar/100),4);
+  /*U068: fill reads the same scale as the payout loop; gold pulse across the last 4 points before a chest*/
+  if(missions.bar>=MISSION_BAR_MAX-4){var _mp=settings.lowFx?1:0.75+0.25*Math.sin(performance.now()/120);ctx.fillStyle='rgba(255,210,63,'+_mp.toFixed(3)+')';}
+  else ctx.fillStyle='#93c5fd';
+  ctx.fillRect(bx,py+15,bw*Math.min(1,missions.bar/MISSION_BAR_MAX),4);
 
 
 

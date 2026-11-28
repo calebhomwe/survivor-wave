@@ -277,4 +277,24 @@ test('U067: saves that cleared chapters 13-16 while the ladder was capped re-der
   assert.equal(load(JSON.stringify({stage: 12})).stage, 12, 'save with no late stars is untouched');
   assert.equal(load(JSON.stringify({})).stage, 1, 'fresh save defaults to stage 1');
 });
+test('U068: mission bar HUD and chest payout share MISSION_BAR_MAX (bar was drawn /100 but paid at 20)', () => {
+  const mm = html.match(/const MISSION_BAR_MAX=(\d+);/);
+  assert(mm, 'MISSION_BAR_MAX constant exists');
+  assert.equal(+mm[1], 20, 'chests pay every 20 points, as before');
+  assert(!html.includes("missions.bar)+'/100'") && !html.includes('missions.bar/100'), 'no /100 scale remains in the missions HUD');
+  assert(html.includes("Math.floor(missions.bar)+'/'+MISSION_BAR_MAX+' \\u2192 CHEST'"), 'HUD prints n/MAX -> CHEST');
+  assert(html.includes('bw*Math.min(1,missions.bar/MISSION_BAR_MAX)'), 'fill uses MISSION_BAR_MAX');
+  assert(html.includes('missions.bar<MISSION_BAR_MAX'), 'mission-set reroll gate uses MISSION_BAR_MAX');
+  // one chest per MISSION_BAR_MAX points, banked exactly when the fill completes
+  const r = {missions: {set: [{id: 'boss', goal: 2, pts: 20, prog: 0, done: false}, {id: 'kill', goal: 800, pts: 12, prog: 0, done: false}, {id: 'x', goal: 1, pts: 1, prog: 0, done: false}], bar: 0, tier: 0, cycle: 0},
+    gold: 0, msSaveT: 0, MSN_CHESTS: [30, 45, 60, 90, 150], MISSION_BAR_MAX: +mm[1], player: {x: 0, y: 0}, Math,
+    performance: {now: () => 0}, missionsEnsure: noop, missionsReroll: noop, saveMissions: noop, addFloater: noop, sfx: noop};
+  r.window = r; vm.createContext(r); vm.runInContext(fn('missionsProg'), r);
+  r.missionsProg('boss', 2); // 20 pts banked -> exactly one chest, bar back to 0
+  assert.equal(r.missions.bar, 0); assert.equal(r.missions.tier, 1); assert.equal(r.gold, 30);
+  r.missionsProg('kill', 800); // 12 pts -> no chest, fill sits at 12/20
+  assert.equal(r.missions.bar, 12); assert.equal(r.missions.tier, 1); assert.equal(r.gold, 30);
+  r.missions.bar = 19; r.missionsProg('x', 1); // 19+1 -> the fill completes and the chest pops on the same tick
+  assert.equal(r.missions.bar, 0); assert.equal(r.missions.tier, 2); assert.equal(r.gold, 75);
+});
 console.log(JSON.stringify({pass: true, groups: passed, inlineScripts: scripts.length, scope: 'source/unit; fake DOM, no browser or physical iPhone'}));
