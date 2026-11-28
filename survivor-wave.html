@@ -276,6 +276,8 @@ canvas{display:block;position:absolute;inset:0}
 
 .chapCard .ccFc{font-size:10px;color:#a3e635;font-weight:700;margin-top:4px}
 
+.chapCard .ccMod{font-size:9px;font-weight:800;letter-spacing:1.5px;color:#ffd23f;background:rgba(255,210,63,.12);border:1px solid rgba(255,210,63,.4);border-radius:7px;padding:2px 6px 1px;margin-top:5px;text-transform:uppercase}/*U040: chapter modifier chip*/
+
 .chapCard .ccLk{font-size:10px;color:#93a0b8;font-weight:800;letter-spacing:2px;margin-top:6px}
 
 /* echo */
@@ -2748,6 +2750,23 @@ function startGame(){
 
   dusk=false;storm=false;endless=false;
 
+  /*U040: chapter modifiers — 5th CHAPTER_META slot applied beside chHP. Strength resolver: k scales per
+    application and n counts how often this id applies in the session; the campaign applies each chapter's
+    modifier exactly once (n=1) so the listed per-chapter values hold verbatim, and a future stacking mode
+    raises n to scale strength by k*(1+0.15*(n-1)).*/
+  window.KSC_CHAPMOD=null;
+  if(!window.__echoPre&&typeof CHAPTER_META!=='undefined'){
+    const _cm5=CHAPTER_META[chapterSel]&&CHAPTER_META[chapterSel][4];
+    if(_cm5){
+      const _n=1;
+      window.KSC_CHAPMOD={id:_cm5.id,label:_cm5.label,k:_cm5.k,strength:_cm5.k*(1+0.15*(_n-1))};
+      const _cs=window.KSC_CHAPMOD.strength;
+      if(_cm5.id==='marketday')player.goldMul*=1+0.10*_cs;/* MARKET DAY +10% silver */
+      else if(_cm5.id==='dunefort'){player.chHP*=1+0.10*_cs;player.goldMul*=1+0.15*_cs;}/* DUNE FORTRESS: +10% enemy HP, +15% silver */
+      else if(_cm5.id==='longnight')dusk=true;/* LONG NIGHT: the run starts at dusk */
+    }
+  }
+
   if(!tutDone)tutShow('Move: drag / WASD • Dash: SPACE or ⚡');
 
   turrets=[];pops=0;popMile=0;selTurret='dart';mortarCd=0;
@@ -2770,6 +2789,7 @@ function startGame(){
   if(themeFor().group==='volcano')ensureLavaPools();/*B024 needs ROADS built first*/
 
   warn({sand:'DESERT MESA',snow:'FROSTPINE TUNDRA',scorch:'EMBER WASTES',volcano:'CINDER WASTES — MIND THE LAVA',moon:'MOONLIT KEEP',mire:'IRONWOOD MARSH',crystal:'CRYSTAL CITADEL',sunspire:'SUNSPIRE GARDENS'}[themeFor().group]||themeFor().name||'WILD STREETS'); /*BFX-PATCH*/
+  if(window.KSC_CHAPMOD)warn('MODIFIER: '+window.KSC_CHAPMOD.label);/*U040*/
 
   const st0=sioc.stars[chapterSel]||{clr:0};
 
@@ -3398,6 +3418,8 @@ function directorTick(dt){
 
     enemies.push(makeEnemy((eliteCount%2===1&&gameTime>180)?'blimp':'elite'));
 
+    if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='wintercrown')enemies.push(makeEnemy('elite'));/*U040: WINTER CROWN +1 elite per wave*/
+
     warn('ELITE INCOMING');
 
     sfx('buzz');
@@ -3578,7 +3600,11 @@ function spawnBoss(){
 
   bossSpawnN++;
 
-  enemies.push(makeEnemy('boss'));
+  const _b=makeEnemy('boss');
+
+  if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='blackgate'){_b.hp*=1+0.2*(window.KSC_CHAPMOD.strength||1);_b.maxHp=_b.hp;}/*U040: BLACKENED GATE bosses +20% HP*/
+
+  enemies.push(_b);
 
   warn(bossSpawnN%2===1?'HORNET QUEEN INCOMING':'TITAN BOA INCOMING');
 
@@ -3654,6 +3680,8 @@ function dealDamage(e,dmg,srcX,srcY,wtag){
   if(echoMode)echoDmg+=dmg;
 
   if(e.hp<=0)return;
+
+  if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='heatwave'&&(!wtag||wtag.indexOf('Tower:')!==0))dmg*=1+0.15*(window.KSC_CHAPMOD.strength||1);/*U040: HEATWAVE +15% player-side damage (tower lines keep their own identity, RESONANCE boosts their range instead)*/
 
   let crit=Math.random()<(player.critCh+(player.metaCrit||0));
 
@@ -4151,7 +4179,7 @@ function update(dt){
 
   if(player.iframes>0)player.iframes-=dt;
 
-  if((player.metaRegen||0)>0&&player.hp<player.maxHp)player.hp=Math.min(player.maxHp,player.hp+player.metaRegen*dt);
+  if((player.metaRegen||0)>0&&player.hp<player.maxHp){var _mrg=player.metaRegen;try{if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='bogfever'&&!(window.nearOnlineStation&&window.nearOnlineStation(player.x,player.y,140)))_mrg*=1-0.5*(window.KSC_CHAPMOD.strength||1);}catch(_){}/*U040: BOG FEVER regen -50% away from an online field station*/player.hp=Math.min(player.maxHp,player.hp+_mrg*dt);}
 
   if(player.comboT>0){player.comboT-=dt;if(player.comboT<=0){if(player.combo>=10)addFloater(player.x,player.y-46,'COMBO ENDED','#f87171',0.8,13);player.combo=0;}}
 
@@ -5497,6 +5525,8 @@ function xpPaceMul(){
 
 function gainXP(amt){
 
+  if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='goldenhour')amt*=1+0.2*(window.KSC_CHAPMOD.strength||1);/*U040: GOLDEN HOUR +20% XP*/
+
   amt*=xpPaceMul();/*BAL:B002*/
 
   if(!tutDone&&!tutGem){tutGem=true;tutShow('Gems = XP → level up!');}
@@ -6107,6 +6137,10 @@ function renderPauseBuild(){
   const el=document.getElementById('pBuild');if(!el)return;
 
   el.innerHTML='';
+
+  try{/*U040: chapter modifier chip on the pause screen*/
+    if(window.KSC_CHAPMOD){const _pm=document.createElement('div');_pm.style.cssText='font-size:12px;font-weight:800;letter-spacing:2px;color:#ffd23f;text-align:center;padding:2px 0 6px';_pm.textContent='CHAPTER MODIFIER: '+window.KSC_CHAPMOD.label;el.appendChild(_pm);}
+  }catch(_){}
 
   const add=(inner,c,gold)=>{
 
@@ -10992,7 +11026,9 @@ function render(){
 
     if(amb==='snow'){
 
-      for(let i=0;i<40;i++){
+      const snowN=(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='whiteout')?80:40;/*U040: WHITEOUT doubles the snowfall*/
+
+      for(let i=0;i<snowN;i++){
 
         const spd=40+hash2(i,3)*40;
 
@@ -14233,7 +14269,7 @@ function biomeTick(dt){
 
       if(bfxGustTimer<=0&&state==='play'){
 
-        bfxGustTimer=14;bfxGustLeft=3;
+        bfxGustTimer=(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='sandstorm')?Math.max(6,14-4*(window.KSC_CHAPMOD.strength||1)):14;/*U040: SANDSTORM gusts every 10 s instead of 14*/bfxGustLeft=3;
 
         addFloater(player.x,player.y-50,'SIROCCO!','#e8c88a',1.2,16);sfx('buzz');
 
@@ -14249,7 +14285,7 @@ function biomeTick(dt){
 
     player._heat=(player._heat||0)+dt;
 
-    if(player._heat>=1&&state==='play'){player._heat-=1;player.hp=Math.max(1,player.hp-1);}
+    if(player._heat>=1&&state==='play'){player._heat-=1;var _ht=1;if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='heatwave')_ht+=window.KSC_CHAPMOD.strength;/*U040: HEATWAVE doubles the heat tick*/player.hp=Math.max(1,player.hp-_ht);}
 
   }
 
@@ -14491,12 +14527,12 @@ document.getElementById('shopBtn').onclick=()=>{renderShop();showEl('shopOv');};
 
 const CHAPTER_META=[
   null,
-  ['PROMISED MEADOW','#376c45','#172f2b','#71d49a'],['MARBLE CROSSING','#4b7747','#1d352d','#9fe66f'],['KING\'S APPROACH','#557d3b','#233822','#ffd56a'],
-  ['DESERT MESA','#9b6335','#3b291e','#ffc46b'],['SUNKEN BAZAAR','#95602f','#34251b','#f8b951'],['DUNE FORTRESS','#84502c','#2e2019','#ff9c43'],
-  ['FROSTPINE','#496680','#1b293d','#bfe9ff'],['GLACIER ROAD','#526f93','#1c2c48','#8ed9ff'],['WINTER CROWN','#405d88','#17243f','#d4f3ff'],
-  ['EMBER WASTES','#713b31','#27191d','#ff8b51'],['ASHEN RING','#63302e','#21151a','#ff7045'],['BLACKENED GATE','#522628','#1c1218','#ff5f4b'],
-  ['CINDER WASTES','#7c2d1d','#211316','#ff7a32'],['MOONLIT KEEP','#344e8a','#121b3a','#87b5ff'],['IRONWOOD MARSH','#2f664b','#132d27','#70e1a3'],['CRYSTAL CITADEL','#4e438c','#1e193e','#8eeaff'],['SUNSPIRE GARDENS','#7d7832','#2f321c','#ffd55f']
-];
+  ['PROMISED MEADOW','#376c45','#172f2b','#71d49a'],['MARBLE CROSSING','#4b7747','#1d352d','#9fe66f',{id:'marketday',label:'MARKET DAY',k:1}],['KING\'S APPROACH','#557d3b','#233822','#ffd56a',{id:'escort',label:'ROYAL ESCORT',k:1}],
+  ['DESERT MESA','#9b6335','#3b291e','#ffc46b'],['SUNKEN BAZAAR','#95602f','#34251b','#f8b951',{id:'sandstorm',label:'SANDSTORM',k:1}],['DUNE FORTRESS','#84502c','#2e2019','#ff9c43',{id:'dunefort',label:'DUNE FORTRESS',k:1}],
+  ['FROSTPINE','#496680','#1b293d','#bfe9ff'],['GLACIER ROAD','#526f93','#1c2c48','#8ed9ff',{id:'whiteout',label:'WHITEOUT',k:1}],['WINTER CROWN','#405d88','#17243f','#d4f3ff',{id:'wintercrown',label:'WINTER CROWN',k:1}],
+  ['EMBER WASTES','#713b31','#27191d','#ff8b51'],['ASHEN RING','#63302e','#21151a','#ff7045',{id:'heatwave',label:'HEATWAVE',k:1}],['BLACKENED GATE','#522628','#1c1218','#ff5f4b',{id:'blackgate',label:'BLACKENED GATE',k:1}],
+  ['CINDER WASTES','#7c2d1d','#211316','#ff7a32'],['MOONLIT KEEP','#344e8a','#121b3a','#87b5ff',{id:'longnight',label:'LONG NIGHT',k:1}],['IRONWOOD MARSH','#2f664b','#132d27','#70e1a3',{id:'bogfever',label:'BOG FEVER',k:1}],['CRYSTAL CITADEL','#4e438c','#1e193e','#8eeaff',{id:'resonance',label:'RESONANCE',k:1}],['SUNSPIRE GARDENS','#7d7832','#2f321c','#ffd55f',{id:'goldenhour',label:'GOLDEN HOUR',k:1}]
+];/*U040: 5th slot {id,label,k} = scaling chapter modifier (null = none). Chapters whose biome already runs a built-in hazard (4 desert gusts, 7 tundra slide, 10 scorch heat, 13 cinder lava) stay unmodified.*/
 
 function renderChapters(){
 
@@ -14546,6 +14582,8 @@ function renderChapters(){
     card.innerHTML='<div class="ccTop"><div class="ccNum">'+(unlocked?n:'\uD83D\uDD12')+'</div><div class="ccPips">'+pClr+pSlay+'</div></div>'
 
       +'<div class="ccBiome">'+(unlocked?cm[0]:'UNKNOWN REALM')+'</div>'
+
+      +(unlocked&&cm[4]?'<div class="ccMod">'+cm[4].label+'</div>':'')/*U040: chapter modifier chip*/
 
       +(unlocked?(cst.clr?'':'<div class="ccFc">FIRST CLEAR +'+(80+40*n)+'G</div>'):'<div class="ccLk">LOCKED</div>');
 
@@ -14759,9 +14797,13 @@ function startEchoRun(){
 
   hideEl('echoOv');
 
+  window.__echoPre=true;
+
   startGame();          /* normal full reset; sets echoMode=false */
 
   echoMode=true;        /* re-enable AFTER reset */
+
+  window.__echoPre=false;window.KSC_CHAPMOD=null;/*U040: echo is a score attack — campaign modifiers stay off the board*/
 
   echoReset();
 
@@ -16238,7 +16280,7 @@ let towers=[], tproj=[], tbolt=[], tsplash=[], tburn=[], ghost=null, barOpen=fal
 function pl(t){return t.pl||(t.pl=[0,0,0]);}
 function pathLv(t,i){return pl(t)[i]||0;}
 function tierOf(t){return t.tier||1;}
-function maxTowers(){return MAXT+((window.KSC_META&&window.KSC_META.towerCap)|0);}
+function maxTowers(){return MAXT+((window.KSC_META&&window.KSC_META.towerCap)|0)+((window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='escort')?Math.max(1,Math.round(window.KSC_CHAPMOD.strength||1)):0);}/*U040: ROYAL ESCORT +1 tower slot*/
 function towerAt(wx,wy){for(let i=towers.length-1;i>=0;i--){const t=towers[i];const dx=wx-t.x,dy=wy-t.y;if(dx*dx+dy*dy<28*28)return t;}return null;}
 function costOf(ty){const c=TD[ty].cost,m=(window.KSC_META&&window.KSC_META.towerCost)||1;return Math.round(c*m);}
 function validSpot(type,wx,wy){
@@ -16261,6 +16303,7 @@ function effOf(t){
   if(tier>=5){dm*=1.25;gm*=1.1;rm*=1.2;}
   const KM=window.KSC_META&&window.KSC_META.tower;
   if(KM){dm*=KM.dmg||1;gm*=KM.range||1;rm*=KM.rate||1;}
+  if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='resonance')gm*=1+0.12*(window.KSC_CHAPMOD.strength||1);/*U040: RESONANCE towers +12% range*/
   E.flags=F;E.dmgM=dm;E.rateM=rm;E.rangeM=gm;
   E.dmg=D.dmg*dm;E.rate=D.rate/rm;E.range=D.range*gm;
   if(D.minR)E.minR=D.minR*(F.longarm?0.5:1);
@@ -17103,6 +17146,7 @@ function nearAltar(x,y,r){
     if(a.on){var dx=a.x-x,dy=a.y-y;if(dx*dx+dy*dy<r*r)return a;}}
   return null;
 }
+window.nearOnlineStation=nearAltar;/*U040: closure-private nearAltar exported so other scripts (BOG FEVER regen) can query online stations*/
 /* build radius gate on placement */
 if(window.TOWERSYS){
   var _add=window.TOWERSYS.addTower.bind(window.TOWERSYS);
@@ -17723,6 +17767,11 @@ renderHUD=function(){
         var gr=ctx.createRadialGradient(W/2,H/2,H*0.45,W/2,H/2,H*0.85);
         gr.addColorStop(0,tint+'0)');gr.addColorStop(1,tint+'0.16)');
         ctx.fillStyle=gr;ctx.fillRect(0,0,W,H);
+      }
+      if(window.KSC_CHAPMOD&&window.KSC_CHAPMOD.id==='whiteout'){/*U040: WHITEOUT closes the vision vignette to 0.3*/
+        var wg=ctx.createRadialGradient(W/2,H/2,H*0.38,W/2,H/2,H*0.9);
+        wg.addColorStop(0,'rgba(230,238,252,0)');wg.addColorStop(1,'rgba(230,238,252,0.3)');
+        ctx.fillStyle=wg;ctx.fillRect(0,0,W,H);
       }
     }
     ctx.save();ctx.translate(-cam.x,-cam.y);
