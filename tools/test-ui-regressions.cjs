@@ -297,4 +297,20 @@ test('U068: mission bar HUD and chest payout share MISSION_BAR_MAX (bar was draw
   r.missions.bar = 19; r.missionsProg('x', 1); // 19+1 -> the fill completes and the chest pops on the same tick
   assert.equal(r.missions.bar, 0); assert.equal(r.missions.tier, 2); assert.equal(r.gold, 75);
 });
+test('U069: C5 honors bonus counts earned achievements, not save keys, and the MEDALS header prints it', () => {
+  assert(!html.includes('for(var k in a)if(a[k])n++'), 'old truthy-key counting loop removed');
+  // The saved shape is {done:{...},lifeK,lifeE,...} — 10 medals + fat counters must read as 10 achievements.
+  const r = {Object, state: 'play', player: {goldMul: 1.2}, Math,
+    localStorage: {getItem: k => k === 'survivorAchievements' ? JSON.stringify({done: {a: 1, b: 1, c: 1, d: 1, e: 1, f: 1, g: 1, h: 1, i: 1, j: 1}, lifeK: 4210, lifeE: 9, lifeB: 4, lifeG: 6600, lifeW: 999999, _pk: 3, _pe: 2, _pb: 1}) : null},
+    timers: []};
+  r.setInterval = f => r.timers.push(f);
+  r.window = r; vm.createContext(r);
+  const c5 = html.slice(html.indexOf('/* ---------- C5: achievement silver bonus ---------- */'), html.indexOf('/* ---------- C6: NG+'));
+  vm.runInContext(c5, r);
+  assert.equal(r.achHonorsCount({done: {x: 1, y: 1}, lifeK: 5, lifeE: 2}), 2, 'counts done keys only');
+  assert.equal(r.achHonorsCount(null), 0); assert.equal(r.achHonorsCount({lifeK: 9}), 0);
+  r.timers[0]();
+  assert.equal(r.player.goldMul.toFixed(4), '1.2240', '10 earned medals = +2% silver on top of base goldMul');
+  assert(html.includes('id="jhHonors"') && html.includes("hb.textContent='HONORS BONUS +'"), 'MEDALS header prints the live bonus');
+});
 console.log(JSON.stringify({pass: true, groups: passed, inlineScripts: scripts.length, scope: 'source/unit; fake DOM, no browser or physical iPhone'}));

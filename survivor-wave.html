@@ -15060,6 +15060,15 @@ renderHeroes();
 
     var list=document.getElementById('jhMedalList');if(!list)return;
 
+    /*U069: live honors bonus — +1% silver per 5 earned medals (cap +10%), same math the in-run C5 poll applies*/
+    try{
+
+      var hb=document.getElementById('jhHonors');
+
+      if(hb){var _hn=achHonorsCount(achieves),_hb=Math.min(0.10,0.01*Math.floor(_hn/5));hb.textContent='HONORS BONUS +'+Math.round(_hb*100)+'% SILVER \u00b7 '+_hn+' EARNED';}
+
+    }catch(e){}
+
     var h='<div style="font-size:13px;color:#a8b6ce;font-weight:600;margin-bottom:6px">Lifetime — kills '+M.k+' · bosses '+M.b+' · elites '+M.el+' · runs '+M.runs+' · survivals '+M.sv+'</div>';
 
     for(var i=0;i<MED_T.length;i++){
@@ -15120,7 +15129,7 @@ renderHeroes();
 
     ov.className='shopOv hidden';ov.id='jhMedalOv';
 
-    ov.innerHTML='<div class="shopBox"><h2>MEDALS</h2><div id="jhMedalList"></div><button class="btn" id="jhMedalBack" style="font-size:16px;padding:12px 38px 9px">BACK</button></div>';
+    ov.innerHTML='<div class="shopBox"><h2>MEDALS</h2><div id="jhHonors" style="text-align:center;font-weight:800;font-size:13px;letter-spacing:1px;color:#ffd23f;padding:2px 0 8px"></div><div id="jhMedalList"></div><button class="btn" id="jhMedalBack" style="font-size:16px;padding:12px 38px 9px">BACK</button></div>';
 
     document.body.appendChild(ov);
 
@@ -17874,12 +17883,14 @@ setInterval(function(){
   }catch(_){}
 },1000);
 /* ---------- C5: achievement silver bonus ---------- */
+/*U069: count real achievements (achieves.done keys), not truthy save keys — the saved object is {done:{...},lifeK,lifeE,...} and the old loop counted every non-zero counter, pinning the bonus at +1% forever*/
+function achHonorsCount(a){try{return Object.keys((a&&a.done)||{}).length;}catch(_){return 0;}}
 try{
   var _gm=null;
   setInterval(function(){
     try{
       if(state!=='play')return;
-      var n=0;try{var a=JSON.parse(localStorage.getItem('survivorAchievements'))||{};for(var k in a)if(a[k])n++;}catch(_){}
+      var n=0;try{var a=JSON.parse(localStorage.getItem('survivorAchievements'))||{};n=achHonorsCount(a);}catch(_){}
       player.goldMul=player.__baseGoldMul||(player.__baseGoldMul=player.goldMul||1);
       var bonus=Math.min(0.10,0.01*Math.floor(n/5));
       player.goldMul=player.__baseGoldMul*(1+bonus);
