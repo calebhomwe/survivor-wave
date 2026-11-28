@@ -1230,6 +1230,9 @@ sioc.stage=sioc.stage||1;
 
 if(!sioc.stars)sioc.stars={};
 
+/*U067: while the ladder was capped at 12, some saves cleared chapters 13-16 without stage advancing; re-derive the ladder position from the stars so the rest of the campaign unlocks*/
+try{var _hiClr=0;for(var _scn=1;_scn<=17;_scn++){var _st=sioc.stars[_scn];if(_st&&_st.clr)_hiClr=_scn;}if(_hiClr>0&&sioc.stage<_hiClr+1)sioc.stage=Math.min(17,_hiClr+1);}catch(_){}
+
 let chapterSel=sioc.stage||1;
 
 let extraBossDone=false;

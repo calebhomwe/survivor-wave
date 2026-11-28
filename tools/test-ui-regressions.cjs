@@ -260,4 +260,21 @@ test('storage shim keeps the game alive when localStorage throws (sandboxed fram
   assert.equal(ok.localStorage, real); assert.equal(ok.__kscMemStorage, undefined);
   assert(!html.includes("url('assets/fonts/"), 'fonts are embedded so sandboxed frames do not need CORS for them');
 });
+test('U067: saves that cleared chapters 13-16 while the ladder was capped re-derive stage from stars', () => {
+  const vic = fn('victory');
+  assert(vic.includes('sioc.stage<17)sioc.stage++'), 'ladder guard reaches 17');
+  assert(!/sioc\.stage<12/.test(html), 'no chapter-12 ladder guard remains');
+  assert(html.match(/\/\*U067:[^]*?sioc\.stage=Math\.min\(17,_hiClr\+1\);\}catch\(_\)\{\}/), 'U067 migration runs in the save-load path');
+  // Re-run the exact load block (sioc parse + migration) against fake saves.
+  const loadBlock = html.slice(html.indexOf("try{sioc=JSON.parse(localStorage.getItem('survivorChapters')"), html.indexOf('let chapterSel=sioc.stage||1;'));
+  const load = json => {
+    const r = {sioc: null, localStorage: {getItem: k => k === 'survivorChapters' ? json : null}, JSON, Math};
+    vm.createContext(r); vm.runInContext(loadBlock, r); return r.sioc;
+  };
+  assert.equal(load(JSON.stringify({stage: 12, stars: {13: {clr: 1}}})).stage, 14, 'stage 12 + cleared ch13 loads at stage 14');
+  assert.equal(load(JSON.stringify({stage: 12, stars: {13: {clr: 1}, 14: {clr: 1}, 16: {clr: 1}}})).stage, 17, 'stage 12 + cleared ch16 loads at stage 17');
+  assert.equal(load(JSON.stringify({stage: 16, stars: {13: {clr: 1}}})).stage, 16, 'migration never lowers stage');
+  assert.equal(load(JSON.stringify({stage: 12})).stage, 12, 'save with no late stars is untouched');
+  assert.equal(load(JSON.stringify({})).stage, 1, 'fresh save defaults to stage 1');
+});
 console.log(JSON.stringify({pass: true, groups: passed, inlineScripts: scripts.length, scope: 'source/unit; fake DOM, no browser or physical iPhone'}));
