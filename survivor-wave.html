@@ -1799,7 +1799,7 @@ let state='ready';
 
 let best=+localStorage.getItem('survivorBest2')||0;
 
-let pendingLevelUps=0,rerollsLeft=1;
+let pendingLevelUps=0,rerollsLeft=1,rerollBuys=0;/*U030: rerollBuys = silver purchases this run (60 ×1.5 each, max 3)*/
 
 let shake=0,hitStop=0,redFlash=0,whiteFlash=0,killsPulse=0;/*B030*/let hitStopT=0,hitStopCd=0;
 
@@ -2692,7 +2692,7 @@ function startGame(){
   CHAINS.length=0;/*B007*/
   NOVAS.length=0;/*B009*/
 
-  gameTime=0;spawnT=0;difficulty=1;pendingLevelUps=0;rerollsLeft=1+(metaLv.reroll||0);usedRevive=false;levelSlow=0;
+  gameTime=0;spawnT=0;difficulty=1;pendingLevelUps=0;rerollsLeft=1+(metaLv.reroll||0);rerollBuys=0;usedRevive=false;levelSlow=0;
 
   runStats.dmg={};runStats.taken=0;runStats.gold=0;/*B041*/
   pitySinceRare=0;/* BAL: B003 reset pity timer each run*/
@@ -5625,9 +5625,7 @@ function showLevelUp(){
 
   const levelHint=document.getElementById('lvlHint');if(levelHint)levelHint.textContent='LEVEL '+player.level+' · CHOOSE YOUR UPGRADE';
 
-  document.getElementById('rerollBtn').disabled=rerollsLeft<=0;
-
-  document.getElementById('rerollBtn').textContent='🔄 Reroll ('+rerollsLeft+' left)';
+  refreshRerollBtn();/*U030: free reroll or silver purchase, one label/money check for both modes*/
 
   currentChoices=drawChoices();
 
@@ -5730,20 +5728,31 @@ function renderChoices(){
 
 }
 
+/*U030: one refresh for both reroll modes — free charges first, then a silver purchase (60 ×1.5 per buy this run, max 3 buys; mirrors the death-screen silver RECOVER). Disabled only when the silver is short or the buy cap is hit.*/
+function refreshRerollBtn(){
+  const b=document.getElementById('rerollBtn');if(!b)return;
+  if(rerollsLeft>0){b.disabled=false;b.textContent='🔄 Reroll ('+rerollsLeft+' left)';return;}
+  if(rerollBuys<3){const cost=Math.round(60*Math.pow(1.5,rerollBuys));b.disabled=gold<cost;b.textContent='🔄 Reroll \u2212 '+cost+' silver';return;}
+  b.disabled=true;b.textContent='🔄 Reroll (no rerolls left)';
+}
 document.getElementById('rerollBtn').onclick=()=>{
 
-  if(rerollsLeft<=0)return;
+  if(rerollsLeft>0){
+    rerollsLeft--;
+    sfx('tick');
+    refreshRerollBtn();
+    currentChoices=drawChoices();
+    renderChoices();
+    return;
+  }
 
-  rerollsLeft--;
-
+  if(rerollBuys>=3)return;
+  const cost=Math.round(60*Math.pow(1.5,rerollBuys));
+  if(gold<cost){try{addFloater(player.x,player.y-56,'NEED '+cost+' SILVER','#f87171',1,13);}catch(_){}return;}
+  gold-=cost;rerollBuys++;
   sfx('tick');
-
-  document.getElementById('rerollBtn').disabled=rerollsLeft<=0;
-
-  document.getElementById('rerollBtn').textContent='🔄 Reroll ('+rerollsLeft+' left)';
-
+  refreshRerollBtn();
   currentChoices=drawChoices();
-
   renderChoices();
 
 };

@@ -313,4 +313,27 @@ test('U069: C5 honors bonus counts earned achievements, not save keys, and the M
   assert.equal(r.player.goldMul.toFixed(4), '1.2240', '10 earned medals = +2% silver on top of base goldMul');
   assert(html.includes('id="jhHonors"') && html.includes("hb.textContent='HONORS BONUS +'"), 'MEDALS header prints the live bonus');
 });
+test('U030: with 0 rerolls left the button sells rerolls for silver — 60/90/135, max 3 buys per run', () => {
+  const btn = {disabled: false, textContent: ''};
+  const r = {document: {getElementById: id => id === 'rerollBtn' ? btn : null}, gold: 500, rerollsLeft: 0, rerollBuys: 0,
+    currentChoices: null, Math, sfx: noop, addFloater: noop, player: {x: 0, y: 0},
+    drawChoices: () => ['c1'], renderChoices: () => {}};
+  r.window = r; vm.createContext(r);
+  vm.runInContext(fn('refreshRerollBtn'), r);
+  vm.runInContext(html.match(/document\.getElementById\('rerollBtn'\)\.onclick=[\s\S]*?\n\};/)[0], r);
+  r.refreshRerollBtn();
+  assert.equal(btn.textContent, '🔄 Reroll \u2212 60 silver'); assert.equal(btn.disabled, false, 'enabled while silver covers the cost');
+  btn.onclick();
+  assert.equal(r.gold, 440); assert.equal(r.rerollBuys, 1); assert.deepEqual(r.currentChoices, ['c1']);
+  assert.equal(btn.textContent, '🔄 Reroll \u2212 90 silver', 'cost escalates x1.5 per buy');
+  btn.onclick();
+  assert.equal(r.gold, 350); assert.equal(btn.textContent, '🔄 Reroll \u2212 135 silver');
+  btn.onclick();
+  assert.equal(r.gold, 215); assert.equal(r.rerollBuys, 3);
+  assert.equal(btn.disabled, true); assert.equal(btn.textContent, '🔄 Reroll (no rerolls left)', '4th buy is disabled');
+  btn.onclick();
+  assert.equal(r.gold, 215); assert.equal(r.rerollBuys, 3, '4th attempt is a no-op even if clicked');
+  r.gold = 50; r.refreshRerollBtn();
+  assert.equal(btn.disabled, true, 'short silver disables the purchase');
+});
 console.log(JSON.stringify({pass: true, groups: passed, inlineScripts: scripts.length, scope: 'source/unit; fake DOM, no browser or physical iPhone'}));
